@@ -1,0 +1,129 @@
+/* Bookmark button styles */
+.ub-bookmark-btn {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: all 0.2s ease;
+    z-index: 1000;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.ub-bookmark-btn:hover {
+    background: #f3f4f6;
+    border-color: #3b82f6;
+    transform: scale(1.05);
+}
+
+.ub-bookmark-btn.bookmarked {
+    background: #3b82f6;
+    border-color: #3b82f6;
+}
+
+.ub-bookmark-btn.bookmarked svg {
+    fill: white;
+    stroke: white;
+}
+
+.ub-bookmark-btn svg {
+    width: 16px;
+    height: 16px;
+    stroke: #6b7280;
+    fill: none;
+    transition: all 0.2s ease;
+}
+
+/* Show button on hover */
+.ub-message-wrapper:hover .ub-bookmark-btn {
+    opacity: 1;
+}
+
+/* Always show if bookmarked */
+.ub-bookmark-btn.bookmarked {
+    opacity: 1;
+}
+
+/* Tooltip */
+.ub-bookmark-btn::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    bottom: -30px;
+    right: 0;
+    background: #1f2937;
+    color: white;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+}
+
+.ub-bookmark-btn:hover::after {
+    opacity: 1;
+}
+
+/* Success animation */
+@keyframes bookmark-success {
+    0% {
+        transform: scale(1);
+    }
+
+    50% {
+        transform: scale(1.2);
+    }
+
+    100% {
+        transform: scale(1);
+    }
+}
+
+.ub-bookmark-btn.success {
+    animation: bookmark-success 0.3s ease;
+}
+
+/* Loading state */
+.ub-bookmark-btn.loading {
+    pointer-events: none;
+    opacity: 0.6;
+}
+
+.ub-bookmark-btn.loading svg {
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* Highlight animation for scrolled-to bookmarks */
+@keyframes highlight-bookmark {
+    0%, 100% {
+        background-color: transparent;
+    }
+    
+    50% {
+        background-color: rgba(59, 130, 246, 0.2);
+    }
+}
+
+.ub-bookmark-highlight {
+    animation: highlight-bookmark 2s ease-in-out;
+    scroll-margin-top: 100px;
+}
