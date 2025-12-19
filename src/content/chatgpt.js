@@ -152,7 +152,7 @@ function scrollToBookmark() {
 
         if (element) {
             // Scroll to the element
-            element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            element.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
             // Add highlight animation
             element.classList.add('ub-bookmark-highlight');
@@ -168,7 +168,7 @@ function scrollToBookmark() {
     };
 
     // Wait a bit for page to load, then try scrolling
-    setTimeout(() => tryScroll(), 1000);
+    setTimeout(() => tryScroll(), 3000);
 }
 
 function init() {

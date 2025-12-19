@@ -1,8 +1,8 @@
 /* Bookmark button styles */
 .ub-bookmark-btn {
     position: absolute;
-    top: 8px;
-    right: 8px;
+    top: 50px;
+    left: -50px;
     width: 32px;
     height: 32px;
     border-radius: 6px;
@@ -16,6 +16,13 @@
     transition: all 0.2s ease;
     z-index: 1000;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+/* Responsive: move inside container on smaller screens */
+@media (max-width: 768px) {
+    .ub-bookmark-btn {
+        left: 8px;
+    }
 }
 
 .ub-bookmark-btn:hover {
@@ -114,10 +121,12 @@
 
 /* Highlight animation for scrolled-to bookmarks */
 @keyframes highlight-bookmark {
-    0%, 100% {
+
+    0%,
+    100% {
         background-color: transparent;
     }
-    
+
     50% {
         background-color: rgba(59, 130, 246, 0.2);
     }

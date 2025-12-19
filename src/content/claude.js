@@ -16,202 +16,168 @@ const processedMessages = new Set();
 
 // Create bookmark button
 function createBookmarkButton(messageElement, messageData) {
-    const button = document.createElement('button');
-    button.className = 'ub-bookmark-btn';
-    button.innerHTML = BOOKMARK_ICON;
-    button.setAttribute('data-tooltip', 'Bookmark this');
-    button.setAttribute('data-message-id', messageData.id);
+  const button = document.createElement('button');
+  button.className = 'ub-bookmark-btn';
+  button.innerHTML = BOOKMARK_ICON;
+  button.setAttribute('data-tooltip', 'Bookmark this');
+  button.setAttribute('data-message-id', messageData.id);
 
-    button.addEventListener('click', async (e) => {
-        e.stopPropagation();
-        await handleBookmark(button, messageData);
-    });
+  button.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    await handleBookmark(button, messageData);
+  });
 
-    return button;
+  return button;
 }
 
 // Handle bookmark action
 async function handleBookmark(button, messageData) {
-    button.classList.add('loading');
+  button.classList.add('loading');
 
-    try {
-        // Check if this message is already bookmarked
-        const existingBookmark = await storage.findBookmarkByMessageId(messageData.id, 'claude');
+  try {
+    const bookmark = {
+      platform: 'claude',
+      url: window.location.href,
+      title: `Claude conversation - ${new Date().toLocaleDateString()}`,
+      content: messageData.text,
+      messageId: messageData.id,
+      timestamp: Date.now(),
+      tags: ['claude', 'ai-chat'],
+      collection: 'default',
+      metadata: {
+        role: messageData.role,
+        conversationId: extractConversationId()
+      }
+    };
 
-        if (existingBookmark) {
-            // Remove existing bookmark
-            const result = await storage.deleteBookmark(existingBookmark.id);
+    const result = await storage.addBookmark(bookmark);
 
-            if (result.success) {
-                button.classList.remove('loading', 'bookmarked');
-                button.setAttribute('data-tooltip', 'Bookmark this');
-                console.log('Bookmark removed:', existingBookmark.id);
-            } else {
-                throw new Error(result.error);
-            }
-        } else {
-            // Create new bookmark
-            const bookmark = {
-                platform: 'claude',
-                url: window.location.origin + window.location.pathname + '#' + messageData.id,
-                title: `Claude conversation - ${new Date().toLocaleDateString()}`,
-                content: messageData.text,
-                messageId: messageData.id,
-                timestamp: Date.now(),
-                tags: ['claude', 'ai-chat'],
-                collection: 'default',
-                metadata: {
-                    role: messageData.role,
-                    conversationId: extractConversationId()
-                }
-            };
+    if (result.success) {
+      button.classList.remove('loading');
+      button.classList.add('bookmarked', 'success');
+      button.setAttribute('data-tooltip', 'Bookmarked!');
 
-            const result = await storage.addBookmark(bookmark);
+      setTimeout(() => {
+        button.classList.remove('success');
+      }, 300);
 
-            if (result.success) {
-                button.classList.remove('loading');
-                button.classList.add('bookmarked', 'success');
-                button.setAttribute('data-tooltip', 'Bookmarked!');
-
-                // Show success animation
-                setTimeout(() => {
-                    button.classList.remove('success');
-                }, 300);
-
-                console.log('Bookmark saved:', result.id);
-            } else {
-                throw new Error(result.error);
-            }
-        }
-    } catch (error) {
-        console.error('Error handling bookmark:', error);
-        button.classList.remove('loading');
-        button.setAttribute('data-tooltip', 'Error');
-
-        setTimeout(() => {
-            button.setAttribute('data-tooltip', 'Bookmark this');
-        }, 2000);
+      console.log('Bookmark saved:', result.id);
+    } else {
+      throw new Error(result.error);
     }
+  } catch (error) {
+    console.error('Error saving bookmark:', error);
+    button.classList.remove('loading');
+    button.setAttribute('data-tooltip', 'Error saving');
+
+    setTimeout(() => {
+      button.setAttribute('data-tooltip', 'Bookmark this');
+    }, 2000);
+  }
 }
 
 // Extract conversation ID from URL
 function extractConversationId() {
-    const match = window.location.pathname.match(/\/chat\/([^\/]+)/);
-    return match ? match[1] : null;
+  const match = window.location.pathname.match(/\/chat\/([^\/]+)/);
+  return match ? match[1] : null;
 }
 
 // Extract message text from element
 function extractMessageText(element) {
-    // Try to find the message content
-    const contentElement = element.querySelector('[class*="font-claude-message"]') ||
-        element.querySelector('div[class*="whitespace-pre-wrap"]') ||
-        element;
-
-    return contentElement.textContent.trim().slice(0, 500); // Limit to 500 chars
+  return element.textContent.trim().slice(0, 500);
 }
 
 // Detect and process messages
 async function processMessages() {
-    // Claude messages are typically in divs with specific classes
-    // This selector might need adjustment based on Claude's actual DOM structure
-    const messageElements = document.querySelectorAll('[data-test-render-count]');
+  // Claude messages have data-test-render-count attribute
+  const messageContainers = document.querySelectorAll('[data-test-render-count]');
+  
+  console.log(`Universal Bookmarks: Found ${messageContainers.length} Claude message containers`);
+  
+  if (messageContainers.length === 0) {
+    console.log('Universal Bookmarks: No message containers found.');
+    return;
+  }
+  
+  // Filter to only process unprocessed messages with substantial content
+  let messageElements = Array.from(messageContainers).filter(container => {
+    if (container.dataset.ubProcessed) return false;
+    return container.textContent.length > 50;
+  });
+  
+  console.log(`Universal Bookmarks: Processing ${messageElements.length} messages`);
+  
+  if (messageElements.length === 0) {
+    return;
+  }
 
-    for (const [index, element] of messageElements.entries()) {
-        const messageId = `claude-msg-${index}-${Date.now()}`;
+  for (const element of messageElements) {
+    // Mark as processed immediately
+    element.dataset.ubProcessed = 'true';
+    
+    // Generate ID
+    const contentSnippet = element.textContent.substring(0, 30).replace(/\W+/g, '-');
+    const messageId = `claude-msg-${contentSnippet}`;
 
-        if (processedMessages.has(messageId)) continue;
-
-        // Determine if it's user or assistant message
-        const isAssistant = element.querySelector('[class*="font-claude-message"]') !== null;
-
-        if (!isAssistant) continue; // Only bookmark Claude's responses
-
-        // Add unique ID for scroll navigation
-        element.id = messageId;
-
-        // Wrap message for positioning
-        if (!element.classList.contains('ub-message-wrapper')) {
-            element.style.position = 'relative';
-            element.classList.add('ub-message-wrapper');
-        }
-
-        // Extract message data
-        const messageData = {
-            id: messageId,
-            role: 'assistant',
-            text: extractMessageText(element)
-        };
-
-        // Create and add bookmark button
-        const bookmarkBtn = createBookmarkButton(element, messageData);
-        element.appendChild(bookmarkBtn);
-
-        // Check if already bookmarked and update button state
-        const existingBookmark = await storage.findBookmarkByMessageId(messageId, 'claude');
-        if (existingBookmark) {
-            bookmarkBtn.classList.add('bookmarked');
-            bookmarkBtn.setAttribute('data-tooltip', 'Bookmarked!');
-        }
-
-        processedMessages.add(messageId);
+    // Add ID
+    if (!element.id) {
+      element.id = messageId;
     }
-}
 
-// Scroll to bookmark if URL has fragment
-function scrollToBookmark() {
-    const fragment = window.location.hash;
-    if (!fragment) return;
+    // Add wrapper class and positioning
+    element.classList.add('ub-message-wrapper');
+    if (!element.style.position || element.style.position === 'static') {
+      element.style.position = 'relative';
+    }
 
-    const messageId = fragment.substring(1);
-
-    const tryScroll = (attempts = 0) => {
-        const element = document.getElementById(messageId);
-
-        if (element) {
-            element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            element.classList.add('ub-bookmark-highlight');
-            setTimeout(() => {
-                element.classList.remove('ub-bookmark-highlight');
-            }, 2000);
-            console.log('Scrolled to bookmark:', messageId);
-        } else if (attempts < 10) {
-            setTimeout(() => tryScroll(attempts + 1), 500);
-        }
+    // Extract message data
+    const messageData = {
+      id: messageId,
+      role: 'assistant',
+      text: extractMessageText(element)
     };
 
-    setTimeout(() => tryScroll(), 1000);
+    // Create and add bookmark button
+    const bookmarkBtn = createBookmarkButton(element, messageData);
+    element.appendChild(bookmarkBtn);
+    
+    console.log('Universal Bookmarks: Added button to message:', messageId);
+  }
 }
 
 // Initialize observer
 function init() {
-    // Initial processing
-    processMessages();
+  console.log('Universal Bookmarks: Initializing...');
+  
+  // Initial processing
+  processMessages();
 
-    // Handle scroll to bookmark
-    scrollToBookmark();
+  // Watch for new messages
+  const observer = new MutationObserver((mutations) => {
+    clearTimeout(observer.timeoutId);
+    observer.timeoutId = setTimeout(() => {
+      processMessages();
+    }, 500);
+  });
 
-    // Watch for new messages
-    const observer = new MutationObserver((mutations) => {
-        // Debounce processing
-        clearTimeout(observer.timeoutId);
-        observer.timeoutId = setTimeout(() => {
-            processMessages();
-        }, 500);
-    });
+  // Observe body
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true
+  });
 
-    // Observe the main chat container
-    const chatContainer = document.querySelector('main') || document.body;
-    observer.observe(chatContainer, {
-        childList: true,
-        subtree: true
-    });
-
-    console.log('Universal Bookmarks: Watching for Claude messages');
+  console.log('Universal Bookmarks: Watching for Claude messages');
 }
 
 // Wait for page to load
 if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
+  document.addEventListener('DOMContentLoaded', init);
 } else {
-    init();
+  setTimeout(init, 1000);
 }
+
+// Also run after delay
+setTimeout(() => {
+  console.log('Universal Bookmarks: Running delayed init...');
+  processMessages();
+}, 3000);

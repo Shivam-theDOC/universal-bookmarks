@@ -149,7 +149,7 @@ function scrollToBookmark() {
         const element = document.getElementById(messageId);
 
         if (element) {
-            element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            element.scrollIntoView({ behavior: 'smooth', block: 'start' });
             element.classList.add('ub-bookmark-highlight');
             setTimeout(() => {
                 element.classList.remove('ub-bookmark-highlight');

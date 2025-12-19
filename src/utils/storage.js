@@ -45,7 +45,12 @@ class BookmarkStorage {
                     }
                 });
             } catch (error) {
-                console.error('Exception in _getBookmarksData:', error);
+                // Check for extension context invalidated error
+                if (error.message && error.message.includes('Extension context invalidated')) {
+                    console.log('Universal Bookmarks: Extension context invalidated. Please reload the page.');
+                } else {
+                    console.error('Exception in _getBookmarksData:', error);
+                }
                 reject(error);
             }
         });
